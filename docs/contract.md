@@ -241,3 +241,13 @@ Local dev URL registration is separate and does not provision backend authority.
 No dependency on unfinished dev internals; configuration loading is separate from
 transport. Python/Rust SDKs, framework bridges, Terminal integration and dev
 end-to-end integration remain separate work.
+
+## Application language
+
+Desktop sends `{ type: "pioneer.locale", locale: { lang: "en" } }` on open
+and after a language change. `locale` may contain additional regional settings
+in future versions. The same sender validation as the theme applies.
+
+`app.locale.lang.current` is `null` until the host sends a valid language tag.
+`app.locale.lang.subscribe(listener)` delivers the current tag synchronously
+when available, then delivers changes and returns an unsubscribe function.

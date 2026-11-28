@@ -256,3 +256,30 @@ test('view requests have a finite timeout, bounded pending calls and dispose rej
     await closed;
   } finally { app.dispose(); }
 });
+
+test('locale language uses its own trusted message and retains the latest value', async t => {
+  const { connectApp } = await import('../src/client/index.js');
+  const b = browser(t, true, '../');
+  const app = await connectApp();
+  try {
+    const send = (source: object, locale: unknown) => b.send(source, { type: 'pioneer.locale', locale });
+    assert.equal(app.locale.lang.current, null);
+    send(b.target, { lang: 'ru' });
+    send(b.parent, 'ru');
+    send(b.parent, { lang: 'invalid locale' });
+    assert.equal(app.locale.lang.current, null);
+    send(b.parent, { lang: 'en-US', dateFormat: 'future' });
+    const updates: string[] = [];
+    const off = app.locale.lang.subscribe(lang => updates.push(lang));
+    send(b.parent, { lang: 'en-US' });
+    send(b.parent, { lang: 'ru' });
+    assert.deepEqual(updates, ['en-US', 'ru']);
+    assert.equal(app.locale.lang.current, 'ru');
+    assert.equal(app.theme.current, null);
+    off();
+    send(b.parent, { lang: 'ja' });
+    assert.equal(updates.length, 2);
+    assert.equal(app.locale.lang.current, 'ja');
+  } finally { app.dispose(); }
+  assert.throws(() => app.locale.lang.subscribe(() => {}), { code: 'sdk.closed' });
+});

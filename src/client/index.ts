@@ -20,6 +20,13 @@ export interface ConnectAppOptions {
 export type AppPlacement = "fullscreen" | "bottom" | "right";
 export interface AppClient {
   readonly profiles: AppProfiles;
+  readonly locale: {
+    readonly lang: {
+      readonly current: string | null;
+      /** Delivers the current language synchronously if known, then future changes. */
+      subscribe(listener: (lang: string) => void): () => void;
+    };
+  };
   readonly view: {
     /** Moves this open view without navigating or restarting the application. */
     setPlacement(placement: AppPlacement): Promise<void>;
@@ -64,6 +71,8 @@ export async function connectApp(options: ConnectAppOptions = {}): Promise<AppCl
   const lifetime = new AbortController();
   let current: Readonly<Theme> | null = null;
   const listeners = new Set<(theme: Readonly<Theme>) => void>();
+  let language: string | null = null;
+  const languageListeners = new Set<(lang: string) => void>();
   const pending = new Map<string, {
     placement: AppPlacement;
     resolve: () => void;
@@ -93,6 +102,18 @@ export async function connectApp(options: ConnectAppOptions = {}): Promise<AppCl
       }
       return;
     }
+    if (data?.type === "pioneer.locale") {
+      const lang: unknown = data.locale?.lang;
+      if (typeof lang !== "string" || lang.length > 128 ||
+          !/^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/i.test(lang) || lang === language) return;
+      language = lang;
+      for (const listener of [...languageListeners]) {
+        if (disposed) break;
+        if (!languageListeners.has(listener)) continue;
+        try { listener(lang); } catch { /* One consumer cannot block others. */ }
+      }
+      return;
+    }
     if (!data || data.type !== "pioneer.theme") return;
     const theme = decodeTheme(data.theme);
     if (!theme) return;
@@ -117,6 +138,19 @@ export async function connectApp(options: ConnectAppOptions = {}): Promise<AppCl
   };
   return Object.freeze({
     profiles: createProfiles(url, lifetime.signal),
+    locale: Object.freeze({
+      lang: Object.freeze({
+        get current() { return language; },
+        subscribe(listener: (lang: string) => void) {
+          if (disposed) throw failure("sdk.closed");
+          languageListeners.add(listener);
+          if (language !== null) {
+            try { listener(language); } catch { /* Match update delivery isolation. */ }
+          }
+          return () => { languageListeners.delete(listener); };
+        },
+      }),
+    }),
     view: Object.freeze({
       setPlacement(placement: AppPlacement): Promise<void> {
         if (disposed) return Promise.reject(failure("sdk.closed"));
@@ -165,6 +199,7 @@ export async function connectApp(options: ConnectAppOptions = {}): Promise<AppCl
       disposed = true;
       lifetime.abort();
       listeners.clear();
+      languageListeners.clear();
       window.removeEventListener("message", receive);
       for (const call of pending.values()) {
         clearTimeout(call.timer);

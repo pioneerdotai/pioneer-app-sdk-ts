@@ -1,23 +1,52 @@
 {
   "name": "@pioneercompany/app-sdk",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Pioneer application client and Node.js backend SDK",
-  "repository": { "type": "git", "url": "git+https://github.com/pioneerdotai/pioneer-app-sdk-ts.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pioneerdotai/pioneer-app-sdk-ts.git"
+  },
   "homepage": "https://github.com/pioneerdotai/pioneer-app-sdk-ts#readme",
-  "bugs": { "url": "https://github.com/pioneerdotai/pioneer-app-sdk-ts/issues" },
-  "publishConfig": { "registry": "https://registry.npmjs.org", "access": "public" },
+  "bugs": {
+    "url": "https://github.com/pioneerdotai/pioneer-app-sdk-ts/issues"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
+  },
   "packageManager": "bun@1.4.3",
   "type": "module",
-  "engines": { "node": ">=22" },
-  "files": ["dist", "dist-cjs", "src", "README.md", "docs", "fixtures"],
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist",
+    "dist-cjs",
+    "src",
+    "README.md",
+    "docs",
+    "fixtures"
+  ],
   "exports": {
     "./client": {
-      "import": { "types": "./dist/client/index.d.ts", "default": "./dist/client/index.js" },
-      "require": { "types": "./dist-cjs/client/index.d.ts", "default": "./dist-cjs/client/index.js" }
+      "import": {
+        "types": "./dist/client/index.d.ts",
+        "default": "./dist/client/index.js"
+      },
+      "require": {
+        "types": "./dist-cjs/client/index.d.ts",
+        "default": "./dist-cjs/client/index.js"
+      }
     },
     "./server": {
-      "import": { "types": "./dist/server/index.d.ts", "default": "./dist/server/index.js" },
-      "require": { "types": "./dist-cjs/server/index.d.ts", "default": "./dist-cjs/server/index.js" }
+      "import": {
+        "types": "./dist/server/index.d.ts",
+        "default": "./dist/server/index.js"
+      },
+      "require": {
+        "types": "./dist-cjs/server/index.d.ts",
+        "default": "./dist-cjs/server/index.js"
+      }
     }
   },
   "sideEffects": false,
@@ -27,6 +56,13 @@
     "test": "tsx --test tests/*.test.ts",
     "test:package": "tsx --test tests/package-contract.mts"
   },
-  "dependencies": { "ws": "^8.18.3" },
-  "devDependencies": { "@types/node": "^22.0.0", "@types/ws": "^8.18.1", "tsx": "^4.20.0", "typescript": "^5.9.0" }
+  "dependencies": {
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/ws": "^8.18.1",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  }
 }
