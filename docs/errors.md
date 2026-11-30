@@ -19,7 +19,11 @@ host.operation_failed. Applications must tolerate future codes.
 | sdk.capability_unavailable | Host API absent or host.pty not advertised |
 | sdk.invalid_placement | Placement is not fullscreen, bottom or right |
 | sdk.view_overloaded | Too many pending view placement requests |
-| sdk.view_timeout | Host placement acknowledgement did not arrive; outcome unconfirmed |
+| sdk.view_timeout | Host view acknowledgement did not arrive; outcome unconfirmed |
+| host.invalid_context | The floating-thread options or context failed host validation |
+| host.app_view_unavailable | The installed view or its workspace is no longer active |
+| host.thread_unavailable | The requested thread is unavailable in the app's workspace |
+| host.floating_thread_unavailable | Desktop could not open the floating window |
 | sdk.view_unavailable | View message could not be sent |
 | sdk.closed | Handle/context/transport has closed |
 | sdk.capacity | Bounded queue/window/request capacity exceeded |

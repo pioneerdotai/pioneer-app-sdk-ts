@@ -52,6 +52,28 @@ calls may be pending per client (`sdk.view_overloaded`); `dispose()` rejects
 remaining calls with `sdk.closed`. Invalid placement rejects with
 `sdk.invalid_placement`; a synchronous transport failure is `sdk.view_unavailable`.
 
+Open a floating chat from an installed app:
+
+```ts
+await app.view.openFloatingThread({
+  context: {
+    label: 'January · B2:D12',
+    data: { documentId, sheetId, ranges: ['B2:D12'] },
+  },
+});
+```
+
+Omit `threadId` to open the thread picker, including **New thread**. Pass
+`{ threadId }` to open a thread the current user can access in the app's
+workspace. Pioneer identifies the app from its installed view. Calling
+`openFloatingThread()` attaches the app alone.
+
+When provided, `context` is a snapshot with a plain label of up to 160
+characters and a JSON object of up to 8 KiB in compact UTF-8 encoding. Pioneer
+shows a removable chip while the user chooses a thread. The snapshot goes with
+the first successful message sent from that floating window, where it becomes
+part of the thread history and is available to the agent as user data.
+
 To close this application view:
 
 ```ts

@@ -85,17 +85,26 @@ transport errors throw `sdk.view_unavailable`, and disposal throws `sdk.closed`.
 Desktop accepts messages only from its own App iframe or the direct dev page's
 same-origin window. A private per-WebView 128-bit token authenticates the narrow
 native IPC hop; it is not a backend credential and is not passed to the installed
-App iframe. Only setPlacement and close are admitted. The native queue has 32 slots
-and is drained by the existing view publication refresh; revocation drops the
-queue with its WebView.
+App iframe. The native queue has 32 slots, is drained by the view command task
+and is dropped with the WebView on revocation.
 
-Desktop acknowledges an applied request with
+`view.openFloatingThread(options?)` sends
+`{type:'pioneer.view.openFloatingThread', id, options}` through that bridge.
+Options can contain an optional `threadId` and an optional `context` with
+`label` and `data`. The host supplies the source app and checks workspace access.
+It replies after opening the requested thread or picker with
+`{type:'pioneer.view.result', id, command:'openFloatingThread', ok:true}`,
+or with `ok:false` and a machine-readable `error`. The open request has no
+authority to send on the user's behalf or grant agent tool access. Context sent
+by the user follows the thread's history visibility.
+
+Desktop acknowledges a placement request with
 `{type:'pioneer.view.result', id, placement}` through the parent/self message
 source. The SDK checks that source and (for dev) origin, then matches both ID
 and placement. IDs contain 128 random bits from getRandomValues, including in
 opaque sandbox origins. Calls time out after five seconds, never implicitly
 retry, and have a limit of 16 pending per connection. A timeout leaves the
-outcome unconfirmed; it does not guarantee that Desktop did not move the view.
+outcome unconfirmed; Desktop may already have applied the request.
 Disposal clears timers and rejects pending calls. Older Desktop versions and
 ordinary browsers have no presentation bridge; their calls time out. This
 addition does not change Gateway JSON-RPC or grant the page execution credentials.

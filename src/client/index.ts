@@ -1,4 +1,4 @@
-import { failure } from "../error.js";
+import { failure, PioneerError } from "../error.js";
 import { createProfiles, type AppProfiles } from "./profiles.js";
 export type {
   AppProfile, AppProfiles, ProfileIdentity, ResolveProfilesOptions, ResolvedProfiles,
@@ -18,6 +18,25 @@ export interface ConnectAppOptions {
 }
 /** Fullscreen fills Pioneer's application area, not the operating system screen. */
 export type AppPlacement = "fullscreen" | "bottom" | "right";
+export type AppContextValue =
+  | null | boolean | number | string
+  | readonly AppContextValue[]
+  | { readonly [key: string]: AppContextValue };
+
+export interface OpenFloatingThreadOptions {
+  /** Open this accessible thread in the installed view's workspace. Omit for the thread picker. */
+  threadId?: string;
+  /** Snapshot attached to the next successful send from the opened window. */
+  context?: {
+    label: string;
+    data: { readonly [key: string]: AppContextValue };
+  };
+}
+
+type AcknowledgedViewRequest =
+  | { type: "pioneer.view.setPlacement"; placement: AppPlacement }
+  | { type: "pioneer.view.openFloatingThread"; options: OpenFloatingThreadOptions };
+
 export interface AppClient {
   readonly profiles: AppProfiles;
   readonly locale: {
@@ -30,6 +49,8 @@ export interface AppClient {
   readonly view: {
     /** Moves this open view without navigating or restarting the application. */
     setPlacement(placement: AppPlacement): Promise<void>;
+    /** Opens a floating chat with this installed app as the source attachment. */
+    openFloatingThread(options?: OpenFloatingThreadOptions): Promise<void>;
     /** Requests closing this application view. No acknowledgement. */
     close(): void;
   };
@@ -74,16 +95,37 @@ export async function connectApp(options: ConnectAppOptions = {}): Promise<AppCl
   let language: string | null = null;
   const languageListeners = new Set<(lang: string) => void>();
   const pending = new Map<string, {
-    placement: AppPlacement;
+    expectedPlacement: AppPlacement | undefined;
     resolve: () => void;
     reject: (error: Error) => void;
     timer: ReturnType<typeof setTimeout>;
   }>();
   // Available even in opaque sandbox origins (no secure-context requirement).
   const requestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
-  const postViewRequest = (message: { type: string; id: string; placement?: AppPlacement }) => {
+  const postViewRequest = (message: { id: string } &
+    (AcknowledgedViewRequest | { type: "pioneer.view.close" })) => {
     const direct = window.parent === window;
     window.parent.postMessage(message, direct ? window.location.origin : "*");
+  };
+  const requestView = (request: AcknowledgedViewRequest): Promise<void> => {
+    if (disposed) return Promise.reject(failure("sdk.closed"));
+    if (pending.size >= 16) return Promise.reject(failure("sdk.view_overloaded"));
+    const id = requestId();
+    return new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(failure("sdk.view_timeout"));
+      }, 5000);
+      const expectedPlacement = request.type === "pioneer.view.setPlacement" ? request.placement : undefined;
+      pending.set(id, { expectedPlacement, resolve, reject, timer });
+      try {
+        postViewRequest({ ...request, id });
+      } catch {
+        pending.delete(id);
+        clearTimeout(timer);
+        reject(failure("sdk.view_unavailable"));
+      }
+    });
   };
   const receive = (event: MessageEvent) => {
     if (disposed) return;
@@ -95,9 +137,23 @@ export async function connectApp(options: ConnectAppOptions = {}): Promise<AppCl
     const data = event.data;
     if (data?.type === "pioneer.view.result" && typeof data.id === "string") {
       const call = pending.get(data.id);
-      if (call && data.placement === call.placement) {
-        pending.delete(data.id);
-        clearTimeout(call.timer);
+      if (!call) return;
+      const isPlacement = call.expectedPlacement !== undefined;
+      if (isPlacement) {
+        if (data.placement !== call.expectedPlacement) return;
+      } else if (data.command !== "openFloatingThread" || typeof data.ok !== "boolean") {
+        return;
+      }
+      pending.delete(data.id);
+      clearTimeout(call.timer);
+      if (!isPlacement && data.ok === false) {
+        const hostErrors = [
+          "host.invalid_context", "host.app_view_unavailable", "host.thread_unavailable",
+          "host.floating_thread_unavailable",
+        ];
+        const code = hostErrors.includes(data.error) ? data.error : "host.operation_failed";
+        call.reject(new PioneerError(code, `Pioneer could not open the floating chat (${code}).`, "host"));
+      } else {
         call.resolve();
       }
       return;
@@ -155,22 +211,10 @@ export async function connectApp(options: ConnectAppOptions = {}): Promise<AppCl
       setPlacement(placement: AppPlacement): Promise<void> {
         if (disposed) return Promise.reject(failure("sdk.closed"));
         if (!["fullscreen", "bottom", "right"].includes(placement)) return Promise.reject(failure("sdk.invalid_placement"));
-        if (pending.size >= 16) return Promise.reject(failure("sdk.view_overloaded"));
-        const id = requestId();
-        return new Promise<void>((resolve, reject) => {
-          const timer = setTimeout(() => {
-            pending.delete(id);
-            reject(failure("sdk.view_timeout"));
-          }, 5000);
-          pending.set(id, { placement, resolve, reject, timer });
-          try {
-            postViewRequest({ type: "pioneer.view.setPlacement", id, placement });
-          } catch {
-            pending.delete(id);
-            clearTimeout(timer);
-            reject(failure("sdk.view_unavailable"));
-          }
-        });
+        return requestView({ type: "pioneer.view.setPlacement", placement });
+      },
+      openFloatingThread(options: OpenFloatingThreadOptions = {}): Promise<void> {
+        return requestView({ type: "pioneer.view.openFloatingThread", options });
       },
       close(): void {
         if (disposed) throw failure("sdk.closed");
