@@ -53,6 +53,23 @@ test('client entry imports in SSR without connecting or requiring a browser', as
   await assert.rejects(connectApp(), { code: 'sdk.browser_required' });
 });
 
+test('profiles can carry a dedicated origin session without sending cross-origin credentials', async t => {
+  const { createProfiles } = await import('../src/client/profiles.js');
+  const controller = new AbortController();
+  const fetch = t.mock.method(globalThis, 'fetch', async (_input: RequestInfo | URL, _init?: RequestInit) =>
+    new Response(JSON.stringify({ profiles: [] }), { status: 200 }),
+  );
+  for (const root of ['https://installed.apps.test/', 'http://localhost:17878/storage/app-views/grant/']) {
+    const profiles = createProfiles(path => new URL(path, root).href, controller.signal);
+    await profiles.resolve({});
+  }
+  assert.equal(fetch.mock.callCount(), 2);
+  for (const call of fetch.mock.calls) {
+    assert.equal(call.arguments[1]?.credentials, 'same-origin');
+    assert.equal(call.arguments[1]?.redirect, 'error');
+  }
+});
+
 test('production iframe preserves root URLs and trusts only the parent theme source', async t => {
   const { connectApp } = await import('../src/client/index.js');
   const b = browser(t, true, '../');

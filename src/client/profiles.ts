@@ -67,7 +67,7 @@ export function createProfiles(url: (path: string) => string, lifetime: AbortSig
       ]);
       const response = await fetch(endpoint, {
         method: "POST",
-        credentials: "omit",
+        credentials: "same-origin",
         redirect: "error",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({

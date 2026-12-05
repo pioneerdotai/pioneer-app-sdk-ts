@@ -1,6 +1,6 @@
 {
   "name": "@pioneercompany/app-sdk",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Pioneer application client and Node.js backend SDK",
   "repository": {
     "type": "git",

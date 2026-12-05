@@ -235,6 +235,6 @@ const avatar = self ? app.profiles.avatarUrl(self) : null
 ```
 
 Use the returned avatar URL with `crossorigin="anonymous"` and
-`referrerpolicy="no-referrer"`. The profile API uses the current app view
-grant in both installed and development views. Cache the results in memory
+`referrerpolicy="no-referrer"`. The profile API authenticates with the current App View. Direct views use a
+same-origin session cookie. Grant-path views authorize through the URL. Cache the results in memory
 for the lifetime of the open view.
