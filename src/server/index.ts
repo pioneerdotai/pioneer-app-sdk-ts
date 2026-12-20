@@ -1,3 +1,5 @@
+import { readAppResources, type AppResources } from "./resources.js";
+export { readAppResources, type AppResources } from "./resources.js";
 import { timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { configuration } from "./config.js";
@@ -21,6 +23,7 @@ export interface UserContext { readonly user: { readonly id: string } }
 export interface AppServerContext {
   readonly execution: { readonly id: string };
   readonly appData: string;
+  resources(): Promise<AppResources>;
   readonly host: {
     readonly capabilities: readonly string[];
     readonly render: ReturnType<typeof createRender>;
@@ -64,6 +67,7 @@ export async function createAppServerContext(options: ServerOptions = {}): Promi
   return Object.freeze({
     execution: Object.freeze({ id: bootstrap.execution_id }),
     appData,
+    async resources() { assertOpen(); const result = await readAppResources(); assertOpen(); return result; },
     host: Object.freeze({
       capabilities,
       render: createRender(bootstrap.host_api, assertOpen, lifetime.signal),
