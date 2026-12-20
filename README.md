@@ -238,3 +238,12 @@ Use the returned avatar URL with `crossorigin="anonymous"` and
 `referrerpolicy="no-referrer"`. The profile API authenticates with the current App View. Direct views use a
 same-origin session cookie. Grant-path views authorize through the URL. Cache the results in memory
 for the lifetime of the open view.
+
+## Managed database connections
+
+An installed server can call `await app.resources()` or `await readAppResources()` from
+`@pioneercompany/app-sdk/server` after requesting PostgreSQL or KiviDB in `app.json`.
+Both return the same execution-scoped grant. Pass `postgres.url` and `postgres.poolSize`
+to a standard PostgreSQL client. Use `kividb.url` with a Redis client and
+`kividb.prefix` as BullMQ's queue prefix. Never send these objects to a view,
+store the URLs in App data or log them. See the [storage guide](https://docs.getpioneer.dev/develop-apps/storage).
